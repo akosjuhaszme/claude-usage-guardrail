@@ -1,5 +1,3 @@
-*[Magyarul](./README.hu.md)*
-
 # claude-usage-guardrail
 
 A drop-in pattern that lets a Claude Code agent watch its own Anthropic subscription
