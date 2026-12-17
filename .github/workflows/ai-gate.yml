@@ -1,0 +1,68 @@
+# Reusable gate: is today this project's free AI day (see free-ai/schedule.yml)?
+# If not, the issue gets a comment, the "gemini" label is swapped for "ai-queued",
+# and the caller's AI job should be skipped (needs.gate.outputs.allowed != 'true').
+# The project's own coordinator re-adds "gemini" to queued issues on its next day.
+#
+# Caller (in the AI workflow, next to the existing job):
+#   gate:
+#     if: github.event.label.name == 'gemini' && github.event.sender.login == github.repository_owner
+#     uses: akosjuhaszme/claude-usage-guardrail/.github/workflows/ai-gate.yml@master
+#     with:
+#       project: bb-passport
+#   aider:
+#     needs: gate
+#     if: needs.gate.outputs.allowed == 'true'
+# and add "issues: write" to the caller's permissions. An "ai:now" label on the
+# issue skips the gate (manual override by the owner).
+name: ai-gate
+on:
+  workflow_call:
+    inputs:
+      project:
+        description: Project id from free-ai/schedule.yml
+        required: true
+        type: string
+      label:
+        description: The label that starts the AI job
+        required: false
+        type: string
+        default: gemini
+    outputs:
+      allowed:
+        description: "'true' if the AI job may run now"
+        value: ${{ jobs.gate.outputs.allowed }}
+jobs:
+  gate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      allowed: ${{ steps.check.outputs.allowed }}
+    steps:
+      - id: check
+        env:
+          PROJECT: ${{ inputs.project }}
+          LABELS: ${{ join(github.event.issue.labels.*.name, ' ') }}
+        run: |
+          if tr ' ' '\n' <<< "$LABELS" | grep -qx 'ai:now'; then
+            echo "allowed=true" | tee -a "$GITHUB_OUTPUT"; echo "ai:now label: gate skipped"; exit 0
+          fi
+          curl -fsSL -o /tmp/ai_gate.py \
+            https://raw.githubusercontent.com/akosjuhaszme/claude-usage-guardrail/master/scripts/ai_gate.py \
+            || { echo "allowed=true" >> "$GITHUB_OUTPUT"; echo "::warning::gate script unreachable, allowing"; exit 0; }
+          python3 -I /tmp/ai_gate.py "$PROJECT" | tee /tmp/gate.txt
+          cat /tmp/gate.txt >> "$GITHUB_OUTPUT"
+      - if: steps.check.outputs.allowed != 'true' && github.event.issue.number
+        env:
+          GH_TOKEN: ${{ github.token }}
+          N: ${{ github.event.issue.number }}
+          LABEL: ${{ inputs.label }}
+          TODAY: ${{ steps.check.outputs.today }}
+          OWNER: ${{ steps.check.outputs.owner }}
+          NEXT: ${{ steps.check.outputs.next }}
+          PROJECT: ${{ inputs.project }}
+        run: |
+          gh label create ai-queued -R "$GITHUB_REPOSITORY" --color C5DEF5 \
+            --description "Waiting for this project's free AI day" 2>/dev/null || true
+          gh issue edit "$N" -R "$GITHUB_REPOSITORY" --add-label ai-queued --remove-label "$LABEL"
+          gh issue comment "$N" -R "$GITHUB_REPOSITORY" --body \
+            "Queued: the free AI quota today ($TODAY) belongs to \`${OWNER:-nobody}\`, not \`$PROJECT\`. Next \`$PROJECT\` day: ${NEXT:-not within 2 weeks} (Budapest time). The \`$LABEL\` label will be re-added then; add \`ai:now\` to run it anyway. Schedule: https://github.com/akosjuhaszme/claude-usage-guardrail/blob/master/free-ai/schedule.yml"

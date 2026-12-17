@@ -1,0 +1,36 @@
+# Free AI credit schedule: which project may spend the shared free AI quota on which day.
+#
+# Why: several projects share the same free-tier keys (Gemini, Groq, OpenRouter,
+# BazaarLink). Gemini's free quota is per Google Cloud project and per day, so if two
+# projects run agents on the same day, the first one empties it and the second one
+# only gets 429 errors. Giving each day to one project makes both predictable.
+#
+# An "AI day" starts at day_starts_at (local time) and lasts 24 hours. 09:00 Budapest
+# is midnight Pacific, when Gemini's free daily quota resets, so a night run at 21:40
+# still belongs to the day that began at 09:00 that morning.
+#
+# Only project ids go here, no repo names: each workflow says which project it belongs
+# to (env AI_PROJECT), so private repos stay private.
+#
+# Values for a day: a project id, a list of project ids, "all" or "none".
+
+timezone: Europe/Budapest
+day_starts_at: "09:00"
+
+projects:
+  bb-passport: BlackBerry Passport (native BB10 apps)
+  veresote: Veresőte
+
+week:
+  mon: bb-passport
+  tue: veresote
+  wed: bb-passport
+  thu: veresote
+  fri: bb-passport
+  sat: veresote
+  sun: bb-passport
+
+# One-off exceptions by date (the date the AI day starts on), e.g. a deadline.
+overrides:
+  # "2026-12-24": all
+  {}

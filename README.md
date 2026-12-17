@@ -109,12 +109,20 @@ retroactively pick it up (nothing re-reads project instructions mid-session), so
 already-running agent still needs a one-time direct confirmation from you — but every
 session started afterward gets it automatically, with no repeat ask.
 
+## Free AI credits too
+
+The same repo also splits **free** AI quotas (Gemini free tier and friends) between
+projects by day: see [`free-ai/`](./free-ai/README.md).
+
 ## Files
 
 ```
 claude-usage-guardrail/
 ├── README.md              — this file
 ├── GUARDRAIL_PROMPT.md     — paste-ready instruction block (e.g. for CLAUDE.md)
+├── free-ai/               — day-by-day split of free AI quotas between projects
+├── scripts/ai_gate.py      — "is today this project's AI day?" check
+├── .github/workflows/ai-gate.yml — reusable gate for Aider/Gemini workflows
 └── LICENSE                 — MIT
 ```
 
